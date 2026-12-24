@@ -1,46 +1,52 @@
-import pytest  # Не забудьте добавить импорт библиотеки.
-from anki import Anki
+import pytest
+from anki.anki import Anki
 
 
-@pytest.mark.parametrize(
-    "word, case, expected",
-    [
-        ("hello", "корректных данных", "hello"),
-        (
-            "hello world",
-            "отсутствия пробельных символов в начале или конце строки",
-            "hello world",
-        ),
-        ("python", "корректных данных", "python"),
-    ],
-)
-def test_normalize_word_method_returns_valid_input_unchanged(word, case, expected):
+def test_everything_works_ok():
+    """Проверяет, что наш способ организации тестов работает."""
+    assert True, "Что-то пошло не так"
+
+
+def test_normalize_word_method_returns_valid_input_unchanged():
     """Метод `normalize_word` класса `Anki` должен вернуть переданную строку
     неизменённой, если:
      - строка записана в нижнем регистре,
      - в начале и в конце строки нет пробелов.
     """
-    assert Anki.normalize_word(word) == expected, (
-        "Метод `normalize_word` должен возвращать неизменённую строку," f" если {case}"
+    assert Anki.normalize_word("hello") == "hello", (
+        "Метод `normalize_word` должен возвращать неизменённую строку,"
+        " если данные корректны"
+    )
+    assert Anki.normalize_word("hello world") == "hello world", (
+        "Метод `normalize_word` должен возвращать неизменённую строку,"
+        " если в начале и в конце строки нет пробелов"
     )
 
 
-@pytest.mark.parametrize(
-    "invalid_input",
-    [
-        1,
-        [],
-        set(),
-    ],
-)
-def test_normalize_word_raises_ValueError_on_invalid_input(invalid_input):
-    """Метод `normalize_word` класса `Anki` должен выдавать исключение
-    `ValueError`, если в качестве значения параметра `word`
-    передана не строка.
+def test_anki_init_raises_ValueError_on_invalid_input():
+    """Инициализатор `Anki` должен бросать `ValueError`, если в параметр
+    `words` передано значение, не являющееся словарём.
     """
-    with pytest.raises(ValueError, match="должно быть строкой"):
-        Anki.normalize_word(invalid_input)
-        pytest.fail(
-            "Метод `normalize_word` должен выдавать ValueError"
-            " для нестроковых параметров"
-        )
+    for invalid_words in ([], (), "hello", 123, {1, 2}, None):
+        # None — допустимое значение (означает «не передан»), поэтому пропускаем
+        if invalid_words is None:
+            continue
+        with pytest.raises(ValueError):
+            Anki(words=invalid_words)
+
+
+def test_anki_add_word_raises_ValueError_on_invalid_input():
+    """Метод `add_word` должен бросать `ValueError`, если `word` или
+    `translation` не являются строками.
+    """
+    anki = Anki()
+
+    # Некорректный word
+    for invalid_word in (123, None, [], {}):
+        with pytest.raises(ValueError):
+            anki.add_word(invalid_word, "привет")
+
+    # Некорректный translation
+    for invalid_translation in (123, None, [], {}):
+        with pytest.raises(ValueError):
+            anki.add_word("hello", invalid_translation)

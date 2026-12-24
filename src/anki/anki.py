@@ -49,6 +49,9 @@ class Anki:
                 )
             self._words[self.normalize_word(key)] = self.normalize_word(value)
 
+    def __str__(self) -> str:
+        return f"Колода карт Anki, total_words: {len(self._words)}"
+
     @staticmethod
     def normalize_word(word):
         """Нормализует слово: убирает пробелы по краям и приводит к нижнему регистру.
