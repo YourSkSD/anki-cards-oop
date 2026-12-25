@@ -1,66 +1,61 @@
 from pathlib import Path
+import json
 
 
-class TextFileLoader:
-    """Класс для загрузки и сохранения слов в текстовый файл.
+class BaseFileLoader:
+    """Базовый класс для загрузчиков слов.
 
-    Работает с файлом, путь к которому задаётся при создании экземпляра
-    и хранится во внутреннем защищённом атрибуте ``_file_path`` (объект
-    :class:`pathlib.Path`). Формат строки файла — ``слово,перевод``.
+    Содержит общую логику работы с файлом (путь, проверка, чтение/запись,
+    валидация словаря) и определяет два абстрактных метода для форматов
+    данных: ``_load_from_file`` и ``_save_to_file``.
     """
 
-    def __init__(self, *, file_path="./words.txt"):
-        """Инициализирует загрузчик с путём к файлу.
+    DEFAULT_FILE_PATH = "./words.txt"
+
+    def __init__(self, *, file_path=None):
+        """Инициализирует загрузчик путём к файлу.
 
         Args:
-            file_path (str | pathlib.Path): Путь к файлу со словами.
-                Преобразуется в :class:`pathlib.Path`. По умолчанию
-                ``"./words.txt"``.
+            file_path (str | pathlib.Path | None): Путь к файлу.
+                Если не передан — используется ``self.DEFAULT_FILE_PATH``.
 
         Raises:
-            ValueError: Если переданный путь указывает на директорию.
+            ValueError: Если путь указывает на директорию.
         """
-        path = Path(file_path)
-        if path.is_dir():
+        if file_path is None:
+            file_path = self.DEFAULT_FILE_PATH
+
+        self._file_path = Path(file_path)
+
+        if self._file_path.exists() and self._file_path.is_dir():
             raise ValueError(
-                f"Параметр 'file_path' не должен указывать на директорию: {path!r}"
+                f"Путь {file_path} является директорией, а должен быть файлом"
             )
-        self._file_path = path
 
     def load_words(self):
         """Загружает слова из файла.
 
-        Читает файл построчно в кодировке UTF-8. Каждая непустая строка
-        должна иметь формат ``слово,перевод``; строки без запятой
-        пропускаются. Если файл не существует, возвращается пустой словарь.
+        Если файл не существует — возвращает пустой словарь.
+        Формат данных определяется методом :meth:`_load_from_file`
+        в классе-наследнике.
 
         Returns:
             dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
-                Пустой словарь, если файла нет или он не содержит валидных строк.
         """
         if not self._file_path.exists():
             return {}
 
-        words = {}
         with self._file_path.open("r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line or "," not in line:
-                    continue
-                word, _, translation = line.partition(",")
-                words[word.strip()] = translation.strip()
-        return words
+            return self._load_from_file(f)
 
     def save_words(self, words):
         """Сохраняет слова в файл, перезаписывая его содержимое.
 
-        Каждая пара записывается отдельной строкой в формате
-        ``слово,перевод`` в кодировке UTF-8. Существующее содержимое файла
-        полностью заменяется.
+        Формат данных определяется методом :meth:`_save_to_file`
+        в классе-наследнике.
 
         Args:
-            words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``
-                для сохранения.
+            words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
 
         Returns:
             None: Метод ничего не возвращает.
@@ -69,12 +64,142 @@ class TextFileLoader:
             ValueError: Если ``words`` не является словарём.
         """
         if not isinstance(words, dict):
-            raise ValueError(
-                f"Параметр 'words' должен быть словарём (dict), "
-                f"получено: {type(words).__name__}"
-            )
+            raise ValueError("Значением параметра `words` должен быть словарь")
 
         with self._file_path.open("w", encoding="utf-8") as f:
-            for word, translation in words.items():
-                f.write(f"{word},{translation}\n")
+            return self._save_to_file(words, f)
 
+    def _load_from_file(self, file_object):
+        """Реализует логику загрузки данных определённого формата из ``file_object``.
+
+        Метод должен быть переопределён в наследниках.
+
+        Args:
+            file_object (FileLike): Открытый файловый объект для чтения.
+
+        Returns:
+            dict[str, str]: Словарь с загруженными словами.
+
+        Raises:
+            NotImplementedError: Если метод не переопределён в наследнике.
+        """
+        raise NotImplementedError
+
+    def _save_to_file(self, words, file_object):
+        """Реализует логику сохранения слов в определённом формате в ``file_object``.
+
+        Метод должен быть переопределён в наследниках.
+
+        Args:
+            words (dict[str, str]): Словарь слов и переводов.
+            file_object (FileLike): Открытый файловый объект для записи.
+
+        Returns:
+            None: Метод ничего не возвращает.
+
+        Raises:
+            NotImplementedError: Если метод не переопределён в наследнике.
+        """
+        raise NotImplementedError
+
+
+class TextFileLoader(BaseFileLoader):
+    """Загрузчик слов из текстового файла формата ``слово,перевод``."""
+
+    DEFAULT_FILE_PATH = "./words.txt"
+
+    def _load_from_file(self, file_object):
+        """Загружает слова из текстового файла формата ``слово,перевод``.
+
+        Args:
+            file_object (FileLike): Открытый файловый объект для чтения.
+
+        Returns:
+            dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
+        """
+        words = {}
+        for line in file_object:
+            word, translation = line.split(",")
+            words[word.strip()] = translation.strip()
+        return words
+
+    def _save_to_file(self, words, file_object):
+        """Сохраняет слова в текстовый файл формата ``слово,перевод``.
+
+        Args:
+            words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
+            file_object (FileLike): Открытый файловый объект для записи.
+
+        Returns:
+            None: Метод ничего не возвращает.
+        """
+        for word, translation in words.items():
+            file_object.write(f"{word},{translation}\n")
+
+
+class TSVFileLoader(BaseFileLoader):
+    """Загрузчик слов из TSV-файла формата ``слово<TAB>перевод``."""
+
+    DEFAULT_FILE_PATH = "./words.tsv"
+
+    def _load_from_file(self, file_object):
+        """Загружает слова из TSV-файла формата ``слово<TAB>перевод``.
+
+        Args:
+            file_object (FileLike): Открытый файловый объект для чтения.
+
+        Returns:
+            dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
+        """
+        words = {}
+        for line in file_object:
+            word, translation = line.split("\t")
+            words[word.strip()] = translation.strip()
+        return words
+
+    def _save_to_file(self, words, file_object):
+        """Сохраняет слова в TSV-файл формата ``слово<TAB>перевод``.
+
+        Args:
+            words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
+            file_object (FileLike): Открытый файловый объект для записи.
+
+        Returns:
+            None: Метод ничего не возвращает.
+        """
+        for word, translation in words.items():
+            file_object.write(f"{word}\t{translation}\n")
+
+
+class JsonFileLoader(BaseFileLoader):
+    """Загрузчик слов из JSON-файла.
+
+    Формат файла: JSON-объект вида ``{"слово": "перевод"}``.
+    При записи используется отступ ``indent=2`` и ``ensure_ascii=False``
+    для сохранения кириллицы в читаемом виде.
+    """
+
+    DEFAULT_FILE_PATH = "./words.json"
+
+    def _load_from_file(self, file_object):
+        """Загружает слова из JSON-файла.
+
+        Args:
+            file_object (FileLike): Открытый файловый объект для чтения.
+
+        Returns:
+            dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
+        """
+        return json.load(file_object)
+
+    def _save_to_file(self, words, file_object):
+        """Сохраняет слова в JSON-файл с отступами и кириллицей.
+
+        Args:
+            words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
+            file_object (FileLike): Открытый файловый объект для записи.
+
+        Returns:
+            None: Метод ничего не возвращает.
+        """
+        json.dump(words, file_object, ensure_ascii=False, indent=2)
