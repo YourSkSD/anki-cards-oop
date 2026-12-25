@@ -2,8 +2,9 @@ import argparse
 import pathlib
 
 from anki.anki import Anki
-from anki.loader import TextFileLoader, TSVFileLoader, JsonFileLoader
-from anki.loaders import JsonNetworkLoader
+from anki.loader import TextFileLoader, TSVFileLoader, JsonFileLoader, JsonNetworkLoader
+
+# from anki.loaders import JsonNetworkLoader
 from anki.ui import TextUI
 
 

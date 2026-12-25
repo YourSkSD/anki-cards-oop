@@ -73,11 +73,9 @@ class TextUI:
 
     def show_words(self):
         """Выводит все слова и их переводы в формате «слово - перевод»."""
-        words = self._anki_game.get_words()
-        if not words:
-            print("Коллекция пуста.")
-            return
-        for word, translation in words.items():
+        total = len(self._anki_game)
+        print(f"Всего слов: {total}")
+        for word, translation in self._anki_game:
             print(f"{word} - {translation}")
 
     def main_loop(self):

@@ -3,34 +3,64 @@ from random import choice
 
 
 class Anki:
-    """Коллекция слов и их переводов.
-
-    Хранит словарь «слово → перевод» во внутреннем атрибуте ``_words``.
-    Отвечает за нормализацию слов и добавление новых пар.
-    """
+    """Коллекция слов и их переводов."""
 
     def __init__(self, *, words=None):
         """Инициализирует коллекцию слов.
 
         Args:
-            words (dict[str, str] | None): Словарь начальных пар
-                «слово → перевод». Если не передан — коллекция пустая.
+            words (dict[str, str] | None): Словарь начальных пар.
+                Если не передан — коллекция пустая.
 
         Raises:
             ValueError: Если ``words`` не словарь или содержит
                 нестроковые ключи/значения.
         """
         self._words = {}
+        if words is not None:
+            self._words = self._normalize_dict(words)
 
-        if words is None:
-            return
+    @staticmethod
+    def normalize_word(word):
+        """Нормализует слово: убирает пробелы по краям и приводит к нижнему регистру.
 
+        Args:
+            word (str): Исходное слово.
+
+        Returns:
+            str: Нормализованное слово.
+
+        Raises:
+            ValueError: Если ``word`` не строка.
+        """
+        if not isinstance(word, str):
+            raise ValueError(
+                f"Параметр 'word' должен быть строкой, "
+                f"получено: {type(word).__name__}"
+            )
+        return word.strip().lower()
+
+    @staticmethod
+    def _normalize_dict(words):
+        """Валидирует и нормализует словарь слов.
+
+        Args:
+            words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
+
+        Returns:
+            dict[str, str]: Новый словарь с нормализованными ключами и значениями.
+
+        Raises:
+            ValueError: Если ``words`` не словарь или содержит
+                нестроковые ключи/значения.
+        """
         if not isinstance(words, dict):
             raise ValueError(
                 f"Параметр 'words' должен быть словарём (dict), "
                 f"получено: {type(words).__name__}"
             )
 
+        normalized = {}
         for key, value in words.items():
             if not isinstance(key, str):
                 raise ValueError(
@@ -42,39 +72,39 @@ class Anki:
                     f"Все значения словаря 'words' должны быть строками, "
                     f"получено значение типа {type(value).__name__}: {value!r}"
                 )
-            self._words[self.normalize_word(key)] = self.normalize_word(value)
+            normalized[Anki.normalize_word(key)] = Anki.normalize_word(value)
 
-    @staticmethod
-    def normalize_word(word):
-        """Нормализует слово: убирает пробелы по краям и приводит к нижнему регистру.
+        return normalized
 
-        Args:
-            word (str): Исходное слово для нормализации.
+    @property
+    def words(self):
+        """Копия словаря слов и переводов.
 
         Returns:
-            str: Нормализованное слово.
+            dict[str, str]: Новый словарь вида ``{"слово": "перевод"}``.
+        """
+        return deepcopy(self._words)
+
+    @words.setter
+    def words(self, new_words):
+        """Устанавливает новый словарь слов.
+
+        Args:
+            new_words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
+                Ключи и значения нормализуются.
 
         Raises:
-            ValueError: Если ``word`` не является строкой.
+            ValueError: Если ``new_words`` не словарь или содержит
+                нестроковые ключи/значения.
         """
-        if not isinstance(word, str):
-            raise ValueError(
-                f"Параметр 'word' должен быть строкой, "
-                f"получено: {type(word).__name__}"
-            )
-        return word.strip().lower()
+        self._words = self._normalize_dict(new_words)
 
     def add_word(self, word, translation):
         """Добавляет пару «слово → перевод» в коллекцию.
 
-        Оба значения нормализуются через :meth:`normalize_word`.
-
         Args:
             word (str): Слово для добавления.
             translation (str): Перевод слова.
-
-        Returns:
-            None: Метод ничего не возвращает.
 
         Raises:
             ValueError: Если ``word`` или ``translation`` не являются строками.
@@ -91,77 +121,24 @@ class Anki:
             )
         self._words[self.normalize_word(word)] = self.normalize_word(translation)
 
-    def get_words(self):
-        """Возвращает копию словаря со словами и переводами.
-
-        Returns:
-            dict[str, str]: Копия словаря ``_words`` вида
-                ``{"слово": "перевод"}``.
-        """
-        return deepcopy(self._words)
-
-    def __iter__(self):
-        """Возвращает итератор по парам «слово → перевод» коллекции.
-
-        Yields:
-            tuple[str, str]: Очередная пара (слово, перевод).
-        """
-        return iter(self._words.items())
-
-    def __len__(self):
-        """Возвращает количество слов в коллекции.
-
-        Returns:
-            int: Число пар «слово → перевод».
-        """
-        return len(self._words)
-
-    def __contains__(self, word):
-        """Проверяет наличие слова в коллекции.
-
-        Искомое слово нормализуется через :meth:`normalize_word`.
+    def get_random_word(self):
+        """Возвращает перевод указанного слова.
 
         Args:
-            word (str): Слово для проверки.
+            word (str): Слово, перевод которого нужно получить.
 
         Returns:
-            bool: ``True``, если слово есть в коллекции, иначе ``False``.
+            str: Перевод слова.
 
         Raises:
-            ValueError: Если ``word`` не является строкой.
-        """
-        if not isinstance(word, str):
-            raise ValueError(
-                f"Параметр 'word' должен быть строкой, "
-                f"получено: {type(word).__name__}"
-            )
-        return self.normalize_word(word) in self._words
-
-    def __str__(self):
-        """Возвращает текстовое представление коллекции.
-
-        Returns:
-            str: Строка с количеством слов в коллекции.
-        """
-        return f"Колода карт Anki, total_words: {len(self._words)}"
-
-    def get_random_word(self):
-        """Возвращает случайное слово из коллекции (без перевода).
-
-        Returns:
-            str: Случайное слово из ``_words``.
-
-        Raises:
-            ValueError: Если коллекция пуста.
+            ValueError: Если слово не найдено или ``word`` не строка.
         """
         if not self._words:
-            raise ValueError("Коллекция слов пуста — нельзя получить случайное слово")
+            raise ValueError("Коллекция слов пуста")
         return choice(list(self._words.keys()))
 
     def get_translation(self, word):
         """Возвращает перевод указанного слова.
-
-        Искомое слово нормализуется через :meth:`normalize_word`.
 
         Args:
             word (str): Слово, перевод которого нужно получить.
@@ -170,7 +147,7 @@ class Anki:
             str: Перевод слова из коллекции.
 
         Raises:
-            ValueError: Если слово не найдено в коллекции или ``word`` не строка.
+            ValueError: Если слово отсутствует в коллекции или ``word`` не строка.
         """
         if not isinstance(word, str):
             raise ValueError(
@@ -185,18 +162,15 @@ class Anki:
     def check_translation(self, word, translation):
         """Проверяет корректность перевода слова.
 
-        Оба аргумента нормализуются через :meth:`normalize_word`.
-
         Args:
             word (str): Слово для проверки.
             translation (str): Предполагаемый перевод.
 
         Returns:
-            bool: ``True``, если перевод совпадает с сохранённым, иначе ``False``.
+            bool: ``True``, если перевод верен, иначе ``False``.
 
         Raises:
-            ValueError: Если ``word`` отсутствует в коллекции или аргументы
-                не являются строками.
+            ValueError: Если ``word`` отсутствует или аргументы не строки.
         """
         if not isinstance(word, str):
             raise ValueError(
@@ -212,3 +186,24 @@ class Anki:
         if normalized_word not in self._words:
             raise ValueError(f"Слово {word!r} отсутствует в коллекции")
         return self._words[normalized_word] == self.normalize_word(translation)
+
+    def __contains__(self, word):
+        """Проверяет наличие слова в коллекции."""
+        if not isinstance(word, str):
+            raise ValueError(
+                f"Параметр 'word' должен быть строкой, "
+                f"получено: {type(word).__name__}"
+            )
+        return self.normalize_word(word) in self._words
+
+    def __iter__(self):
+        """Итерирует по парам (слово, перевод)."""
+        return iter(self._words.items())
+
+    def __len__(self):
+        """Возвращает количество слов в коллекции."""
+        return len(self._words)
+
+    def __str__(self):
+        """Текстовое представление коллекции."""
+        return f"Колода карт Anki, total_words: {len(self._words)}"
