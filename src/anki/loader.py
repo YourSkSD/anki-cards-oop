@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import requests
 
 
 class BaseFileLoader:
@@ -203,3 +204,37 @@ class JsonFileLoader(BaseFileLoader):
             None: Метод ничего не возвращает.
         """
         json.dump(words, file_object, ensure_ascii=False, indent=2)
+
+
+class JsonNetworkLoader:
+    """Загрузчик слов из удалённого JSON по HTTP.
+
+    Не наследуется от :class:`BaseFileLoader`, но реализует тот же
+    интерфейс: :meth:`load_words` и :meth:`save_words`.
+    """
+
+    def __init__(self, url):
+        """Инициализирует загрузчик URL-адресом.
+
+        Args:
+            url (str): Адрес, по которому доступен JSON со словами.
+        """
+        self.url = url
+
+    def load_words(self):
+        """Загружает слова по HTTP из ``self.url``.
+
+        Returns:
+            dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
+        """
+        response = requests.get(self.url)
+        response.raise_for_status()
+        return response.json()
+
+    def save_words(self, *args, **kwargs):
+        """Заглушка: сохранение в удалённый источник не поддерживается.
+
+        Returns:
+            None: Метод ничего не делает.
+        """
+        pass

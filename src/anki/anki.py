@@ -100,6 +100,22 @@ class Anki:
         """
         return deepcopy(self._words)
 
+    def __iter__(self):
+        """Возвращает итератор по парам «слово → перевод» коллекции.
+
+        Yields:
+            tuple[str, str]: Очередная пара (слово, перевод).
+        """
+        return iter(self._words.items())
+
+    def __len__(self):
+        """Возвращает количество слов в коллекции.
+
+        Returns:
+            int: Число пар «слово → перевод».
+        """
+        return len(self._words)
+
     def __contains__(self, word):
         """Проверяет наличие слова в коллекции.
 
