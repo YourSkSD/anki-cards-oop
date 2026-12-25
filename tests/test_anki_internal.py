@@ -1,11 +1,11 @@
 import pytest
 import importlib
+import unittest.mock
 
 
 @pytest.fixture()
 def anki_cls():
     from anki import anki
-
     importlib.reload(anki)
     return anki.Anki
 
@@ -29,94 +29,101 @@ class TestAnkiClassInitialization:
     def test_Anki_instanse_protected_atribute_words_exist(self, anki_instance):
         """Атрибут `_words` должен быть защищенным"""
         assert hasattr(anki_instance, "_words"), "Атрибут _words должен быть защищённым"
-        assert not hasattr(anki_instance, "words")
 
     def test_Anki_class_has_no_class_attributes(self, anki_cls):
         """Атрибут `_words` должен быть только у экземпляров"""
-        assert not hasattr(
-            anki_cls, "_words"
-        ), "Атрибут `words` должен определяться при инициализации экземпляра, а не на уровне класса"
+        assert not hasattr(anki_cls, "_words"), (
+            "Атрибут `words` должен определяться при инициализации экземпляра, а не на уровне класса"
+        )
 
     def test_Anki_accepts_only_keyword_arguments(self, anki_cls):
         """Параметр words должен быть только именованным"""
         with pytest.raises(TypeError):
             anki_cls({})  # Позиционный аргумент должен вызывать ошибку
-            assert (
-                False
-            ), "Параметр `words` инициализатора должен быть только именованным"
+            assert False, "Параметр `words` инициализатора должен быть только именованным"
+
 
     def test_Anki_default_empty_dict(self, anki_cls):
         """По умолчанию words должен быть пустым словарём"""
         anki = anki_cls()
-        assert (
-            anki._words == {}
-        ), "При создании экземпляра класса без параметров, атрибут `words` должен инициализироваться пустым словарём"
+        assert anki._words == {}, (
+            "При создании экземпляра класса без параметров, атрибут `words` должен инициализироваться пустым словарём"
+        )
         assert isinstance(anki._words, dict)
+
 
     def test_Anki_default_dict_is_not_shared(self, anki_cls):
         """Разные экземпляры должны иметь разные словари"""
         anki1 = anki_cls()
         anki2 = anki_cls()
-        assert (
-            anki1._words is not anki2._words
-        ), "Не используйте изменяемый объект как значение по умолчанию"
+        assert anki1._words is not anki2._words, (
+            "Не используйте изменяемый объект как значение по умолчанию"
+        )
+
 
     def test_Anki_accepts_valid_dict(self, anki_cls):
         """Должен принимать словарь со строками"""
         valid_words = {"python": "питон", "hello": "привет"}
         anki = anki_cls(words=valid_words)
-        assert (
-            anki._words == valid_words
-        ), "При создании экземпляра класса с переданным словарём, атрибут `words` должен инициализироваться переданным словарём"
+        assert anki._words == valid_words, (
+            "При создании экземпляра класса с переданным словарём, атрибут `words` должен инициализироваться переданным словарём"
+        )
+
 
     def test_Anki_rejects_non_dict(self, anki_cls):
         """Должен отклонять не словари"""
         with pytest.raises(ValueError):
             anki_cls(words=[])
-            assert (
-                False
-            ), "При создании экземпляра класса, параметр `words` должен принимать только словари."
+            assert False, "При создании экземпляра класса, параметр `words` должен принимать только словари."
+
 
     def test_Anki_rejects_non_string_keys(self, anki_cls):
         """Должен отклонять не строковые ключи"""
         with pytest.raises(ValueError):
             anki_cls(words={1: "python"})
-            assert (
-                False
-            ), "При создании экземпляра класса, параметр `words` должен быть словарём, где все ключи - строки."
+            assert False, "При создании экземпляра класса, параметр `words` должен быть словарём, где все ключи - строки."
+
 
     def test_Anki_rejects_non_string_values(self, anki_cls):
         """Должен отклнять не-строковые значения"""
         with pytest.raises(ValueError):
             anki_cls(words={"python": 1})
-            assert (
-                False
-            ), "При создании экземпляра класса, параметр `words` должен быть словарём, где все значения - строки."
+            assert False, "При создании экземпляра класса, параметр `words` должен быть словарём, где все значения - строки."
 
     def test_Anki_rejects_mixed_invalid_types(self, anki_cls):
         """Должен отклонять смешанные невалидные типы"""
         with pytest.raises(ValueError):
             anki_cls(words={1: 2, "valid": "invalid"})
-            assert (
-                False
-            ), "При создании экземпляра класса, параметр `words` должен быть словарём, где все ключи и значения - строки."
+            assert False, "При создании экземпляра класса, параметр `words` должен быть словарём, где все ключи и значения - строки."
 
     def test_init_normalizes_words(self, anki_cls):
         """Нормализация слов при инициализации"""
         words = {"  HELLO  ": " ПРИВЕТ ", "WORLD": "  МИР  "}
         anki = anki_cls(words=words)
-        assert anki._words == {
-            "hello": "привет",
-            "world": "мир",
-        }, "При инициализации класса `Anki` переданные в словаре `words` ключи и значения должны быть нормализованы."
+        assert anki._words == {"hello": "привет", "world": "мир"}, (
+            "При инициализации класса `Anki` переданные в словаре `words` ключи и значения должны быть нормализованы."
+        )
 
     def test_init_preserves_valid_words(self, anki_cls):
         """Корректные слова остаются без изменений"""
         words = {"hello": "привет", "world": "мир"}
         anki = anki_cls(words=words)
-        assert (
-            anki._words == words
-        ), "При передаче корректных значений в инит класса `Anki` не должно выполняться никаких преобразований."
+        assert anki._words == words, (
+            "При передаче корректных значений в инит класса `Anki` не должно выполняться никаких преобразований."
+        )
+
+    def test_init_uses_normalize_dict_method(self, anki_cls):
+        """Инит класса должен использовать метод _normalize_dict"""
+        with unittest.mock.patch.object(anki_cls, "_normalize_dict") as mock:
+            words = {"hello": "привет", "world": "мир"}
+            anki_cls(words=words)
+
+        try:
+            mock.assert_called_with(words)
+        except AssertionError:
+            assert False, (
+                "Используйте метод `_normalize_dict` в ините класса для нормализации переданного словаря"
+            )
 
 
 class TestAnkiAddWordMethod:
@@ -125,9 +132,9 @@ class TestAnkiAddWordMethod:
     def test_add_word_normalizes_input(self, anki_instance):
         """Нормализация при добавлении"""
         anki_instance.add_word("  HELLO  ", " ПРИВЕТ ")
-        assert anki_instance._words == {
-            "hello": "привет"
-        }, "При добавлении слова методом `add_word` должна выполняться нормализация добавляемых слов и переводов"
+        assert anki_instance._words == {"hello": "привет"}, (
+            "При добавлении слова методом `add_word` должна выполняться нормализация добавляемых слов и переводов"
+        )
 
     def test_add_word_multiple_words(self, anki_instance):
         """Добавление нескольких слов"""
@@ -135,22 +142,20 @@ class TestAnkiAddWordMethod:
         anki_instance.add_word("WORLD", "МИР")
         assert anki_instance._words == {
             "hello": "привет",
-            "world": "мир",
-        }, "При последовательном добавлении слов методом `add_word` должна выполняться нормализация добавляемых слов и переводов"
+            "world": "мир"
+        }, (
+            "При последовательном добавлении слов методом `add_word` должна выполняться нормализация добавляемых слов и переводов"
+        )
 
     def test_add_word_validation(self, anki_instance):
         """Валидация параметров"""
         with pytest.raises(ValueError):
             anki_instance.add_word(123, "translation")
-            assert (
-                False
-            ), "При передаче не строковых значений в метод `add_word` - метод должен выбрасывать исключение `ValueError`"
+            assert False, "При передаче не строковых значений в метод `add_word` - метод должен выбрасывать исключение `ValueError`"
 
         with pytest.raises(ValueError):
             anki_instance.add_word("word", 456)
-            assert (
-                False
-            ), "При передаче не строковых значений в метод `add_word` - метод должен выбрасывать исключение `ValueError`"
+            assert False, "При передаче не строковых значений в метод `add_word` - метод должен выбрасывать исключение `ValueError`"
 
 
 class TestAnkiNormalizeWordMethod:
@@ -159,111 +164,162 @@ class TestAnkiNormalizeWordMethod:
     def test_normalize_word_is_static_method(self, anki_cls):
         """Проверяем, что метод статический"""
         import types
-
         # Корректная ли это проверка? Или может просто вызывать и с класса, и с экземпляра?
-        assert isinstance(
-            anki_cls.normalize_word, types.FunctionType
-        ), "Метод normalize_word должен быть статическим"
+        assert isinstance(anki_cls.normalize_word, types.FunctionType), (
+            "Метод normalize_word должен быть статическим"
+        )
 
     def test_normalize_word_removes_spaces(self, anki_cls):
         """Удаление пробельных символов"""
-        assert (
-            anki_cls.normalize_word("  hello  ") == "hello"
-        ), "Метод `normalize_word` класса `Anki` должен удалять пробелы с обоих сторон переданного значения."
-        assert (
-            anki_cls.normalize_word("\tpython\n") == "python"
-        ), "Метод `normalize_word` класса `Anki` должен удалять любые пробельные символы с обоих сторон переданного значения."
+        assert anki_cls.normalize_word("  hello  ") == "hello", (
+            "Метод `normalize_word` класса `Anki` должен удалять пробелы с обоих сторон переданного значения."
+            )
+        assert anki_cls.normalize_word("\tpython\n") == "python", (
+            "Метод `normalize_word` класса `Anki` должен удалять любые пробельные символы с обоих сторон переданного значения."
+        )
 
     def test_normalize_word_lowercase(self, anki_cls):
         """Приведение к нижнему регистру"""
-        assert (
-            anki_cls.normalize_word("HeLLo") == "hello"
-        ), "Метод `normalize_word` класса `Anki` должен приводить слово к нижнему регистру."
+        assert anki_cls.normalize_word("HeLLo") == "hello", (
+            "Метод `normalize_word` класса `Anki` должен приводить слово к нижнему регистру."     
+        )
 
     def test_normalize_word_combined(self, anki_cls):
         """Комбинированная нормализация"""
         assert anki_cls.normalize_word("  PyThOn  ") == "python", (
             "Метод `normalize_word` класса `Anki` должен приводить слово к нижнему регистру и"
             " удалять все пробельные символы с обоих сторон переданного значения"
-        )
+            )
 
     def test_normalize_word_validation(self, anki_cls):
         """Валидация входных данных"""
         with pytest.raises(ValueError):
             anki_cls.normalize_word(123)
-            assert (
-                False
-            ), "Метод `normalize_word` должен выбрасывать исключение `ValueError` для нестроковых значений."
+            assert False, (
+                "Метод `normalize_word` должен выбрасывать исключение `ValueError` для нестроковых значений."
+            )
 
         with pytest.raises(ValueError):
             anki_cls.normalize_word(None)
-            assert (
-                False
-            ), "Метод `normalize_word` должен выбрасывать исключение `ValueError` для нестроковых значений."
+            assert False, (
+                "Метод `normalize_word` должен выбрасывать исключение `ValueError` для нестроковых значений."
+            )
 
+class TestAnkiWordsProperty:
+    """Коллекция тест-кейсов для тестирования свойства `words` класса `Anki`."""
 
-class TestAnkiGetWordsMethod:
-    """Коллекция тест-кейсов для тестирования метода `get_words()` класса `Anki`."""
+    def test_word_property_exists(self, anki_instance):
+        """У класса `Anki` должено быть свойство `words`"""
 
-    def test_get_word_method_exists(self, anki_instance):
-        """У класса `Anki` должен быть метод `get_words()`"""
+        assert hasattr(anki_instance, 'words'), (
+            "У класса `Anki` должно быть определно свойство `words`."
+        )
+        words_obj = getattr(type(anki_instance), "words", None)
+        assert isinstance(words_obj, property), (
+            "Атрибут `words` класса `Anki` должен быть свойством."
+        )
+        assert words_obj.fset is not None, (
+            "Свойство `words` должно иметь сеттер"
+        )
 
-        assert hasattr(
-            anki_instance, "get_words"
-        ), "У класса `Anki` должен быть определён метод `get_words()`."
-        assert callable(
-            anki_instance.get_words
-        ), "Атрибут `get_words` класса `Anki` должен быть методом."
-
-    def test_get_words_return_all_words(self, anki_cls):
-        """Метод `get_words()` класса `Anki` должен возвращать все слова."""
+    def test_words_property_return_all_words(self, anki_cls):
+        """Свойство `words` класса `Anki` должно возвращать все слова."""
         anki = anki_cls(words={"HELLO": "ПРИВЕТ"})
-        assert anki.get_words() == {
-            "hello": "привет"
-        }, "Метод `get_words()` должен возвращать все слова добавленные как при инициализации экземпляра, так и через метод `add_word()`"
+        assert anki.words == {"hello": "привет"}, (
+                "Свойство `words` должно возвращать все слова добавленные как при инициализации экземпляра, так и через метод `add_word()`"
+        )
         anki.add_word("PyThOn", "Питон")
 
-        assert anki.get_words() == {
-            "hello": "привет",
-            "python": "питон",
-        }, "Метод `get_words()` должен возвращать все слова добавленные как при инициализации экземпляра, так и через метод `add_word()`"
-
-    def test_get_words_return_a_copy_of_a_words_dict(self, anki_cls):
-        """Метод `get_words()` класса `Anki` должен возвращать копию словаря `_words`"""
+        assert anki.words == {"hello": "привет", "python": "питон"}, (
+                "Свойство `words` должно возвращать все слова добавленные как при инициализации экземпляра, так и через метод `add_word()`"
+        )
+        
+    def test_words_property_return_a_copy_of_a_words_dict(self, anki_cls):
+        """Свойство `words()` класса `Anki` должно возвращать копию словаря `_words`."""
         anki = anki_cls(words={"HELLO": "ПРИВЕТ"})
 
-        assert anki.get_words() is not anki._words
+        assert anki.words is not anki._words
+
+
+    def test_words_setter_replaces_words_dict(self, anki_instance):
+        """Сеттер `words` должен полностью заменять словарь с словами."""
+        old_words = anki_instance.words
+
+        words = {"hello": "привет"}
+        anki_instance.words = words
+
+        assert anki_instance.words != old_words, (
+            "Сеттер `words` должен полностью заменять словарь с словами в атрибуте `_words`."
+        )
+        assert anki_instance.words == words, (
+            "Сеттер `words` должен полностью заменять словарь с словами в атрибуте `_words`."
+        )
+
+    def test_words_setter_calls_normalize_dict(self, anki_instance):
+        """Сеттер свойства `words` должен использовать метод _normalize_dict."""
+        with unittest.mock.patch.object(anki_instance, "_normalize_dict") as mock:
+            words = {"hello": "привет", "world": "мир"}
+            anki_instance.words = words
+
+        try:
+            mock.assert_called_with(words)
+        except AssertionError:
+            assert False, (
+                "Используйте метод `_normalize_dict` в сеттере `words` для нормализации переданного словаря"
+            )
+
+    @pytest.mark.parametrize('invalid_input', [
+        1,
+        [],
+        set(),
+        "abc"
+    ])
+    def test_words_setter_raises_ValueError_on_invalid_input(self, anki_instance, invalid_input):
+        """Через сеттер `words` можно установить только словари."""
+        with pytest.raises(ValueError):
+            anki_instance.words = invalid_input
+            assert False, (
+                    "Добавьте в сеттер `words` проверку, что переданное значения является словарем,"
+                    " в противном случае - выбрасывайте ValueError."
+            )
 
 
 class TestAnkiClassDocstrings:
 
     def test_Anki_class_has_docstring(self, anki_cls):
-        assert anki_cls.__doc__, "Для класса `Anki` должен быть разработан докстринг"
+        assert anki_cls.__doc__, (
+            "Для класса `Anki` должен быть разработан докстринг"
+        )
 
     def test_Anki_class_normalize_word_has_docstring(self, anki_cls):
         docstring = anki_cls.normalize_word.__doc__
-        assert (
-            docstring
-        ), "Для метода `normalize_word` класса `Anki` должен быть разработан докстринг"
-        assert (
-            "word" in docstring
-        ), "В докстринге метода `normalize_word` должны быть описаны принимаемые параметры"
+        assert docstring, (
+            "Для метода `normalize_word` класса `Anki` должен быть разработан докстринг"
+        )
+        assert "word" in docstring, (
+            "В докстринге метода `normalize_word` должны быть описаны принимаемые параметры"
+        )
+
 
     def test_Anki_class_add_word_has_docstring(self, anki_cls):
         docstring = anki_cls.add_word.__doc__
-        assert (
-            docstring
-        ), "Для метода `add_word` класса `Anki` должен быть разработан докстринг"
-        assert (
-            "word" in docstring
-        ), "В докстринге метода `add_word` должен быть описаны параметр `word`"
-        assert (
-            "translation" in docstring
-        ), "В докстринге метода `add_word` должен быть описаны параметр `translation`"
+        assert docstring, (
+            "Для метода `add_word` класса `Anki` должен быть разработан докстринг"
+        )
+        assert "word" in docstring, (
+            "В докстринге метода `add_word` должен быть описаны параметр `word`"
+        )
+        assert "translation" in docstring, (
+            "В докстринге метода `add_word` должен быть описаны параметр `translation`"
+        )
 
-    def test_Anki_class_get_words_has_docstring(self, anki_cls):
-        assert anki_cls.get_words.__doc__, (
-            "Для метода `get_words` класса `Anki` должен быть разработан докстринг"
+    def test_Anki_class_words_proeprty_has_docstring(self, anki_cls):
+        words_obj = getattr(anki_cls, "words", None)
+        assert words_obj.__doc__, (
+            "Для свойства `words` класса `Anki` должен быть разработан докстринг"
+        )
+        assert words_obj.fset.__doc__, (
+            "Для сеттера свойства `words` класса `Anki` должен быть разработан докстринг"
         )
 
     def test_Anki_class_get_random_word_has_docstring(self, anki_cls):
@@ -367,11 +423,11 @@ class TestAnkiMagicMethods:
         for word, translation in anki_with_words:
             words[word] = translation
 
-        assert words == anki_with_words.get_words(), "Убедитесь, что при итерации по классу `Anki` возвращаются все слова."
+        assert words == anki_with_words.words, "Убедитесь, что при итерации по классу `Anki` возвращаются все слова."
 
     def test_anki_len_method_returns_correct_amount(self, anki_with_words):
         """Проверяет реализацию метода `__len__()`"""
-        assert len(anki_with_words) == len(anki_with_words.get_words()), (
+        assert len(anki_with_words) == len(anki_with_words.words), (
             "Убедитесь, что вызов `len()` с экземпляром `Anki` возвращает правильное количество слов"
         )
 
@@ -395,7 +451,7 @@ class TestAnkiGetWordMethod:
             "Метод `get_word()` должен возвращать случайное слово из `_words`."
         )
 
-        assert len(words & anki_with_words.get_words().keys()) == len(words), (
+        assert len(words & anki_with_words.words.keys()) == len(words), (
             "В итоговую выборку должны были попасть все слова из `_words`. Проверьте действительно ли слова возвращаются случайно а также"
             " используемый алгоритм случайного выбора."
         )
@@ -461,3 +517,20 @@ class TestAnkiGetTranslationMethod:
                 "Метод `check_translation` должен выбрасывать исключение `ValueError` при отсутствии слова `word` в хранилище."
             )
 
+
+class TestAnkiNormalizeDictMethod:
+
+    def test_normalizes_dict(self, anki_instance):
+        """Метод `_normalize_dict` должен выполнять нормализацию слов в словаре."""
+
+        normalized_dict = anki_instance._normalize_dict(
+            {
+                "  HELLO  ": " ПРИВЕТ ",
+                " PyThoN ": "питон\t",
+            }
+        )
+
+        assert normalized_dict == {"hello": "привет", "python": "питон"}, (
+            "Метод `_normalize_dict` должен выполнять нормализацию слов в переданном словаре"
+            " и возвращать нормализованный словарь."
+        )
