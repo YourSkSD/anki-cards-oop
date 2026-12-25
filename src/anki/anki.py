@@ -1,5 +1,6 @@
 from copy import deepcopy
 from random import choice
+import time
 
 
 class Anki:
@@ -19,6 +20,17 @@ class Anki:
         self._words = {}
         if words is not None:
             self._words = self._normalize_dict(words)
+
+            # Состояние тренировочной сессии.
+        self._session_active = False
+        self._session_start_time = 0.0
+        self._session_user_score = 0
+
+        # Информация о последней тренировке.
+        self.last_session_stats = {
+            "correct_answers": 0,
+            "total_time": 0.0,
+        }
 
     @staticmethod
     def normalize_word(word):
@@ -97,6 +109,8 @@ class Anki:
             ValueError: Если ``new_words`` не словарь или содержит
                 нестроковые ключи/значения.
         """
+        if self._session_active:
+            raise ValueError("Нельзя изменять словарь во время активной тренировки")
         self._words = self._normalize_dict(new_words)
 
     def add_word(self, word, translation):
@@ -122,20 +136,23 @@ class Anki:
         self._words[self.normalize_word(word)] = self.normalize_word(translation)
 
     def get_random_word(self):
-        """Возвращает перевод указанного слова.
+        """Возвращает случайное слово из коллекции.
 
-        Args:
-            word (str): Слово, перевод которого нужно получить.
+        Если активна тренировочная сессия, запоминает выданное слово
+        как текущее для последующей проверки.
 
         Returns:
-            str: Перевод слова.
+            str: Случайное слово.
 
         Raises:
-            ValueError: Если слово не найдено или ``word`` не строка.
+            ValueError: Если коллекция пуста.
         """
         if not self._words:
             raise ValueError("Коллекция слов пуста")
-        return choice(list(self._words.keys()))
+        word = choice(list(self._words.keys()))
+        if self._session_active:
+            self._current_word = word
+        return word
 
     def get_translation(self, word):
         """Возвращает перевод указанного слова.
@@ -162,6 +179,10 @@ class Anki:
     def check_translation(self, word, translation):
         """Проверяет корректность перевода слова.
 
+        Если активна тренировочная сессия:
+        - правильный ответ увеличивает счёт сессии;
+        - неправильный ответ завершает сессию.
+
         Args:
             word (str): Слово для проверки.
             translation (str): Предполагаемый перевод.
@@ -182,10 +203,31 @@ class Anki:
                 f"Параметр 'translation' должен быть строкой, "
                 f"получено: {type(translation).__name__}"
             )
+
         normalized_word = self.normalize_word(word)
         if normalized_word not in self._words:
             raise ValueError(f"Слово {word!r} отсутствует в коллекции")
-        return self._words[normalized_word] == self.normalize_word(translation)
+
+        if self._session_active:
+            if self._current_word is None:
+                self.end_session()
+                raise ValueError("Работаем только с последним выданным словом...")
+            if normalized_word != self._current_word:
+                self.end_session()
+                raise ValueError("Работаем только с последним выданным словом.")
+
+        is_correct = self._words[normalized_word] == self.normalize_word(translation)
+
+        if self._session_active:
+            if is_correct:
+                self._session_user_score += 1
+            else:
+                self.end_session()
+            # После проверки слово «использовано» — обнуляем,
+            # чтобы нельзя было проверить его повторно.
+            self._current_word = None
+
+        return is_correct
 
     def __contains__(self, word):
         """Проверяет наличие слова в коллекции."""
@@ -207,3 +249,37 @@ class Anki:
     def __str__(self):
         """Текстовое представление коллекции."""
         return f"Колода карт Anki, total_words: {len(self._words)}"
+
+    def start_session(self):
+        """Начинает новую тренировочную сессию.
+
+        Raises:
+            RuntimeError: Если сессия уже активна.
+        """
+        if self._session_active:
+            raise RuntimeError("Нельзя начать тренировку, если она уже начата")
+
+        self._session_active = True
+        self._session_start_time = time.time()
+        self._session_user_score = 0
+
+    def end_session(self):
+        """Завершает текущую тренировочную сессию.
+
+        Сохраняет статистику в :attr:`last_session_stats` и сбрасывает
+        состояние сессии.
+
+        Raises:
+            RuntimeError: Если сессия не активна.
+        """
+        if not self._session_active:
+            raise RuntimeError("Нельзя завершить неактивную сессию")
+
+        self.last_session_stats = {
+            "correct_answers": self._session_user_score,
+            "total_time": time.time() - self._session_start_time,
+        }
+
+        self._session_active = False
+        self._session_user_score = 0
+        self._session_start_time = 0.0

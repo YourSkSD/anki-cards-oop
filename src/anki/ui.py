@@ -91,9 +91,45 @@ class TextUI:
             elif choice == "3":
                 self.show_words()
             elif choice == "4":
-                print("Данная функциональность ещё не реализована")
+                self.train_until_mistake()
             elif choice == "5":
                 print("Выход.")
                 break
             else:
                 print("Некорректный выбор. Попробуйте снова.")
+
+    def train_until_mistake(self):
+        """Тренировка до первой ошибки.
+
+        Завершается при первом неправильном ответе или по вводу ``STOP_WORD``.
+        Выводит статистику по завершении.
+        """
+        print(f"Введите '{self.STOP_WORD}' для завершения тренировки.")
+        self._anki_game.start_session()
+
+        try:
+            while True:
+                try:
+                    word = self._anki_game.get_random_word()
+                except ValueError as e:
+                    print(e)
+                    break
+
+                answer = input(f"Перевод слова '{word}': ").strip()
+                if answer == self.STOP_WORD:
+                    print("Тренировка завершена досрочно.")
+                    break
+
+                if self._anki_game.check_translation(word, answer):
+                    print("Правильно!")
+                else:
+                    print("Ошибка! Тренировка до первой ошибки завершена.")
+                    break
+        finally:
+            if self._anki_game._session_active:
+                self._anki_game.end_session()
+            stats = self._anki_game.last_session_stats
+            print(
+                f"Правильных ответов: {stats['correct_answers']}, "
+                f"время: {stats['total_time']:.2f} с"
+            )
