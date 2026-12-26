@@ -2,10 +2,14 @@ import argparse
 import pathlib
 
 from anki.anki import Anki
-from anki.loader import TextFileLoader, TSVFileLoader, JsonFileLoader, JsonNetworkLoader
-
-# from anki.loaders import JsonNetworkLoader
 from anki.ui import TextUI
+from anki.loader import (
+    TextFileLoader,
+    TSVFileLoader,
+    JsonFileLoader,
+    JsonNetworkLoader,
+    loader_registry,
+)
 
 
 def get_loader(source):
@@ -24,34 +28,25 @@ def get_loader(source):
     Raises:
         ValueError: Если расширение файла неизвестно.
     """
-    if source.startswith(("http://", "https://")):
-        return JsonNetworkLoader(url=source)
+    if source.startswith("http"):
+        identity = "http"
+        args = {"url": source}
+    else:
+        identity = pathlib.Path(source).suffix
+        args = {"file_path": source}
 
-    loaders = {
-        ".txt": TextFileLoader,
-        ".tsv": TSVFileLoader,
-        ".json": JsonFileLoader,
-    }
-
-    file_path = pathlib.Path(source)
-
-    try:
-        loader_cls = loaders[file_path.suffix]
-        return loader_cls(file_path=str(file_path))
-    except KeyError:
-        raise ValueError(f"Неизвестный тип источника слов: {source}")
+    loader_cls = loader_registry.get_loader(identity)
+    return loader_cls(**args)
 
 
 def main():
     parser = argparse.ArgumentParser(prog="anki")
-
     parser.add_argument(
         "--source",
         default="./words.txt",
         help="Путь до файла или URL для загрузки слов",
         metavar="SOURCE_PATH",
     )
-
     args = parser.parse_args()
 
     loader = get_loader(args.source)

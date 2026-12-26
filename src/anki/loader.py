@@ -3,6 +3,49 @@ import json
 import requests
 
 
+class LoaderRegistry:
+    """Реестр загрузчиков слов, сопоставляющий идентификатор формата и класс."""
+
+    def __init__(self):
+        self._registry = {}
+
+    def register(self, ident):
+        """Регистрирует класс-загрузчик в реестре.
+
+        Args:
+            ident (str): Идентификатор формата (например, ``".txt"`` или ``"http"``).
+
+        Returns:
+            callable: Декоратор, который регистрирует класс и возвращает его без изменений.
+        """
+
+        def decorator(cls):
+            self._registry[ident] = cls
+            return cls
+
+        return decorator
+
+    def get_loader(self, ident):
+        """Возвращает класс загрузчика по идентификатору.
+
+        Args:
+            ident (str): Идентификатор формата.
+
+        Returns:
+            type: Класс-загрузчик.
+
+        Raises:
+            ValueError: Если идентификатор не зарегистрирован.
+        """
+        try:
+            return self._registry[ident]
+        except KeyError:
+            raise ValueError(f"Неизвестный тип источника слов: {ident}")
+
+
+loader_registry = LoaderRegistry()
+
+
 class BaseFileLoader:
     """Базовый класс для загрузчиков слов.
 
@@ -104,6 +147,7 @@ class BaseFileLoader:
         raise NotImplementedError
 
 
+@loader_registry.register(".txt")
 class TextFileLoader(BaseFileLoader):
     """Загрузчик слов из текстового файла формата ``слово,перевод``."""
 
@@ -138,6 +182,7 @@ class TextFileLoader(BaseFileLoader):
             file_object.write(f"{word},{translation}\n")
 
 
+@loader_registry.register(".tsv")
 class TSVFileLoader(BaseFileLoader):
     """Загрузчик слов из TSV-файла формата ``слово<TAB>перевод``."""
 
@@ -172,6 +217,7 @@ class TSVFileLoader(BaseFileLoader):
             file_object.write(f"{word}\t{translation}\n")
 
 
+@loader_registry.register(".json")
 class JsonFileLoader(BaseFileLoader):
     """Загрузчик слов из JSON-файла.
 
@@ -206,6 +252,7 @@ class JsonFileLoader(BaseFileLoader):
         json.dump(words, file_object, ensure_ascii=False, indent=2)
 
 
+@loader_registry.register("http")
 class JsonNetworkLoader:
     """Загрузчик слов из удалённого JSON по HTTP.
 
