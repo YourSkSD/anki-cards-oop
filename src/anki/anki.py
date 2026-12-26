@@ -1,12 +1,27 @@
 from copy import deepcopy
 from random import choice
+from typing import Any, Iterator, TypedDict
 import time
+
+
+class SessionStats(TypedDict):
+    """Статистика завершённой тренировочной сессии."""
+
+    correct_answers: int
+    total_time: float
 
 
 class Anki:
     """Коллекция слов и их переводов."""
 
-    def __init__(self, *, words=None):
+    _words: dict[str, str]
+    _session_active: bool
+    _session_start_time: float
+    _session_user_score: int
+    _current_word: str | None
+    last_session_stats: SessionStats
+
+    def __init__(self, *, words: dict[str, str] | None = None) -> None:
         """Инициализирует коллекцию слов.
 
         Args:
@@ -21,19 +36,18 @@ class Anki:
         if words is not None:
             self._words = self._normalize_dict(words)
 
-            # Состояние тренировочной сессии.
         self._session_active = False
         self._session_start_time = 0.0
         self._session_user_score = 0
+        self._current_word = None
 
-        # Информация о последней тренировке.
         self.last_session_stats = {
             "correct_answers": 0,
             "total_time": 0.0,
         }
 
     @staticmethod
-    def normalize_word(word):
+    def normalize_word(word: str) -> str:
         """Нормализует слово: убирает пробелы по краям и приводит к нижнему регистру.
 
         Args:
@@ -53,7 +67,7 @@ class Anki:
         return word.strip().lower()
 
     @staticmethod
-    def _normalize_dict(words):
+    def _normalize_dict(words: dict[str, str]) -> dict[str, str]:
         """Валидирует и нормализует словарь слов.
 
         Args:
@@ -72,7 +86,7 @@ class Anki:
                 f"получено: {type(words).__name__}"
             )
 
-        normalized = {}
+        normalized: dict[str, str] = {}
         for key, value in words.items():
             if not isinstance(key, str):
                 raise ValueError(
@@ -89,7 +103,7 @@ class Anki:
         return normalized
 
     @property
-    def words(self):
+    def words(self) -> dict[str, str]:
         """Копия словаря слов и переводов.
 
         Returns:
@@ -98,7 +112,7 @@ class Anki:
         return deepcopy(self._words)
 
     @words.setter
-    def words(self, new_words):
+    def words(self, new_words: dict[str, str]) -> None:
         """Устанавливает новый словарь слов.
 
         Args:
@@ -113,7 +127,7 @@ class Anki:
             raise ValueError("Нельзя изменять словарь во время активной тренировки")
         self._words = self._normalize_dict(new_words)
 
-    def add_word(self, word, translation):
+    def add_word(self, word: str, translation: str) -> None:
         """Добавляет пару «слово → перевод» в коллекцию.
 
         Args:
@@ -135,7 +149,7 @@ class Anki:
             )
         self._words[self.normalize_word(word)] = self.normalize_word(translation)
 
-    def get_random_word(self):
+    def get_random_word(self) -> str:
         """Возвращает случайное слово из коллекции.
 
         Если активна тренировочная сессия, запоминает выданное слово
@@ -154,7 +168,7 @@ class Anki:
             self._current_word = word
         return word
 
-    def get_translation(self, word):
+    def get_translation(self, word: str) -> str:
         """Возвращает перевод указанного слова.
 
         Args:
@@ -176,7 +190,7 @@ class Anki:
             raise ValueError(f"Слово {word!r} отсутствует в коллекции")
         return self._words[normalized]
 
-    def check_translation(self, word, translation):
+    def check_translation(self, word: str, translation: str) -> bool:
         """Проверяет корректность перевода слова.
 
         Если активна тренировочная сессия:
@@ -223,13 +237,11 @@ class Anki:
                 self._session_user_score += 1
             else:
                 self.end_session()
-            # После проверки слово «использовано» — обнуляем,
-            # чтобы нельзя было проверить его повторно.
             self._current_word = None
 
         return is_correct
 
-    def __contains__(self, word):
+    def __contains__(self, word: object) -> bool:
         """Проверяет наличие слова в коллекции."""
         if not isinstance(word, str):
             raise ValueError(
@@ -238,19 +250,19 @@ class Anki:
             )
         return self.normalize_word(word) in self._words
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[tuple[str, str]]:
         """Итерирует по парам (слово, перевод)."""
         return iter(self._words.items())
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Возвращает количество слов в коллекции."""
         return len(self._words)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Текстовое представление коллекции."""
         return f"Колода карт Anki, total_words: {len(self._words)}"
 
-    def start_session(self):
+    def start_session(self) -> None:
         """Начинает новую тренировочную сессию.
 
         Raises:
@@ -263,7 +275,7 @@ class Anki:
         self._session_start_time = time.time()
         self._session_user_score = 0
 
-    def end_session(self):
+    def end_session(self) -> None:
         """Завершает текущую тренировочную сессию.
 
         Сохраняет статистику в :attr:`last_session_stats` и сбрасывает
@@ -283,3 +295,4 @@ class Anki:
         self._session_active = False
         self._session_user_score = 0
         self._session_start_time = 0.0
+        self._current_word = None

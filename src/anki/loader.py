@@ -1,15 +1,21 @@
 from pathlib import Path
 import json
+from typing import Any, Callable, TextIO, TypeVar
+
 import requests
+
+T = TypeVar("T")
 
 
 class LoaderRegistry:
     """Реестр загрузчиков слов, сопоставляющий идентификатор формата и класс."""
 
-    def __init__(self):
+    _registry: dict[str, type[Any]]
+
+    def __init__(self) -> None:
         self._registry = {}
 
-    def register(self, ident):
+    def register(self, ident: str) -> Callable[[type[T]], type[T]]:
         """Регистрирует класс-загрузчик в реестре.
 
         Args:
@@ -19,13 +25,13 @@ class LoaderRegistry:
             callable: Декоратор, который регистрирует класс и возвращает его без изменений.
         """
 
-        def decorator(cls):
+        def decorator(cls: type[T]) -> type[T]:
             self._registry[ident] = cls
             return cls
 
         return decorator
 
-    def get_loader(self, ident):
+    def get_loader(self, ident: str) -> type[Any]:
         """Возвращает класс загрузчика по идентификатору.
 
         Args:
@@ -54,13 +60,14 @@ class BaseFileLoader:
     данных: ``_load_from_file`` и ``_save_to_file``.
     """
 
-    DEFAULT_FILE_PATH = "./words.txt"
+    DEFAULT_FILE_PATH: str = "./words.txt"
+    _file_path: Path
 
-    def __init__(self, *, file_path=None):
+    def __init__(self, *, file_path: str | Path | None = None) -> None:
         """Инициализирует загрузчик путём к файлу.
 
         Args:
-            file_path (str | pathlib.Path | None): Путь к файлу.
+            file_path (str | Path | None): Путь к файлу.
                 Если не передан — используется ``self.DEFAULT_FILE_PATH``.
 
         Raises:
@@ -76,7 +83,7 @@ class BaseFileLoader:
                 f"Путь {file_path} является директорией, а должен быть файлом"
             )
 
-    def load_words(self):
+    def load_words(self) -> dict[str, str]:
         """Загружает слова из файла.
 
         Если файл не существует — возвращает пустой словарь.
@@ -92,7 +99,7 @@ class BaseFileLoader:
         with self._file_path.open("r", encoding="utf-8") as f:
             return self._load_from_file(f)
 
-    def save_words(self, words):
+    def save_words(self, words: dict[str, str]) -> None:
         """Сохраняет слова в файл, перезаписывая его содержимое.
 
         Формат данных определяется методом :meth:`_save_to_file`
@@ -111,15 +118,15 @@ class BaseFileLoader:
             raise ValueError("Значением параметра `words` должен быть словарь")
 
         with self._file_path.open("w", encoding="utf-8") as f:
-            return self._save_to_file(words, f)
+            self._save_to_file(words, f)
 
-    def _load_from_file(self, file_object):
+    def _load_from_file(self, file_object: TextIO) -> dict[str, str]:
         """Реализует логику загрузки данных определённого формата из ``file_object``.
 
         Метод должен быть переопределён в наследниках.
 
         Args:
-            file_object (FileLike): Открытый файловый объект для чтения.
+            file_object (TextIO): Открытый файловый объект для чтения.
 
         Returns:
             dict[str, str]: Словарь с загруженными словами.
@@ -129,14 +136,14 @@ class BaseFileLoader:
         """
         raise NotImplementedError
 
-    def _save_to_file(self, words, file_object):
+    def _save_to_file(self, words: dict[str, str], file_object: TextIO) -> None:
         """Реализует логику сохранения слов в определённом формате в ``file_object``.
 
         Метод должен быть переопределён в наследниках.
 
         Args:
             words (dict[str, str]): Словарь слов и переводов.
-            file_object (FileLike): Открытый файловый объект для записи.
+            file_object (TextIO): Открытый файловый объект для записи.
 
         Returns:
             None: Метод ничего не возвращает.
@@ -153,27 +160,27 @@ class TextFileLoader(BaseFileLoader):
 
     DEFAULT_FILE_PATH = "./words.txt"
 
-    def _load_from_file(self, file_object):
+    def _load_from_file(self, file_object: TextIO) -> dict[str, str]:
         """Загружает слова из текстового файла формата ``слово,перевод``.
 
         Args:
-            file_object (FileLike): Открытый файловый объект для чтения.
+            file_object (TextIO): Открытый файловый объект для чтения.
 
         Returns:
             dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
         """
-        words = {}
+        words: dict[str, str] = {}
         for line in file_object:
             word, translation = line.split(",")
             words[word.strip()] = translation.strip()
         return words
 
-    def _save_to_file(self, words, file_object):
+    def _save_to_file(self, words: dict[str, str], file_object: TextIO) -> None:
         """Сохраняет слова в текстовый файл формата ``слово,перевод``.
 
         Args:
             words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
-            file_object (FileLike): Открытый файловый объект для записи.
+            file_object (TextIO): Открытый файловый объект для записи.
 
         Returns:
             None: Метод ничего не возвращает.
@@ -188,27 +195,27 @@ class TSVFileLoader(BaseFileLoader):
 
     DEFAULT_FILE_PATH = "./words.tsv"
 
-    def _load_from_file(self, file_object):
+    def _load_from_file(self, file_object: TextIO) -> dict[str, str]:
         """Загружает слова из TSV-файла формата ``слово<TAB>перевод``.
 
         Args:
-            file_object (FileLike): Открытый файловый объект для чтения.
+            file_object (TextIO): Открытый файловый объект для чтения.
 
         Returns:
             dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
         """
-        words = {}
+        words: dict[str, str] = {}
         for line in file_object:
             word, translation = line.split("\t")
             words[word.strip()] = translation.strip()
         return words
 
-    def _save_to_file(self, words, file_object):
+    def _save_to_file(self, words: dict[str, str], file_object: TextIO) -> None:
         """Сохраняет слова в TSV-файл формата ``слово<TAB>перевод``.
 
         Args:
             words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
-            file_object (FileLike): Открытый файловый объект для записи.
+            file_object (TextIO): Открытый файловый объект для записи.
 
         Returns:
             None: Метод ничего не возвращает.
@@ -228,23 +235,23 @@ class JsonFileLoader(BaseFileLoader):
 
     DEFAULT_FILE_PATH = "./words.json"
 
-    def _load_from_file(self, file_object):
+    def _load_from_file(self, file_object: TextIO) -> dict[str, str]:
         """Загружает слова из JSON-файла.
 
         Args:
-            file_object (FileLike): Открытый файловый объект для чтения.
+            file_object (TextIO): Открытый файловый объект для чтения.
 
         Returns:
             dict[str, str]: Словарь вида ``{"слово": "перевод"}``.
         """
         return json.load(file_object)
 
-    def _save_to_file(self, words, file_object):
+    def _save_to_file(self, words: dict[str, str], file_object: TextIO) -> None:
         """Сохраняет слова в JSON-файл с отступами и кириллицей.
 
         Args:
             words (dict[str, str]): Словарь вида ``{"слово": "перевод"}``.
-            file_object (FileLike): Открытый файловый объект для записи.
+            file_object (TextIO): Открытый файловый объект для записи.
 
         Returns:
             None: Метод ничего не возвращает.
@@ -260,7 +267,9 @@ class JsonNetworkLoader:
     интерфейс: :meth:`load_words` и :meth:`save_words`.
     """
 
-    def __init__(self, url):
+    url: str
+
+    def __init__(self, url: str) -> None:
         """Инициализирует загрузчик URL-адресом.
 
         Args:
@@ -268,7 +277,7 @@ class JsonNetworkLoader:
         """
         self.url = url
 
-    def load_words(self):
+    def load_words(self) -> dict[str, str]:
         """Загружает слова по HTTP из ``self.url``.
 
         Returns:
@@ -278,7 +287,7 @@ class JsonNetworkLoader:
         response.raise_for_status()
         return response.json()
 
-    def save_words(self, *args, **kwargs):
+    def save_words(self, *args: Any, **kwargs: Any) -> None:
         """Заглушка: сохранение в удалённый источник не поддерживается.
 
         Returns:

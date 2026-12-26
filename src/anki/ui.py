@@ -10,7 +10,7 @@ class TextUI:
     с экземпляром :class:`Anki`, переданным при инициализации.
     """
 
-    MENU = textwrap.dedent("""\
+    MENU: str = textwrap.dedent("""\
         Меню:
         1. Начать игру
         2. Добавить слова
@@ -19,9 +19,11 @@ class TextUI:
         5. Выход
         """)
 
-    STOP_WORD = "stop"
+    STOP_WORD: str = "stop"
 
-    def __init__(self, anki):
+    _anki_game: Anki
+
+    def __init__(self, anki: Anki) -> None:
         """Инициализирует интерфейс с экземпляром игры.
 
         Args:
@@ -29,7 +31,7 @@ class TextUI:
         """
         self._anki_game = anki
 
-    def start_game(self):
+    def start_game(self) -> None:
         """Запускает тренировку: случайное слово → ввод перевода → проверка.
 
         Игра продолжается до ввода ``STOP_WORD``.
@@ -53,7 +55,7 @@ class TextUI:
                 correct = self._anki_game.get_translation(word)
                 print(f"Неправильно. Правильный перевод: {correct}")
 
-    def add_words(self):
+    def add_words(self) -> None:
         """Добавляет новые слова в коллекцию.
 
         Ввод продолжается до ввода ``STOP_WORD``.
@@ -71,14 +73,14 @@ class TextUI:
             self._anki_game.add_word(word, translation)
             print(f"Добавлено: {word} — {translation}")
 
-    def show_words(self):
+    def show_words(self) -> None:
         """Выводит все слова и их переводы в формате «слово - перевод»."""
         total = len(self._anki_game)
         print(f"Всего слов: {total}")
         for word, translation in self._anki_game:
             print(f"{word} - {translation}")
 
-    def main_loop(self):
+    def main_loop(self) -> None:
         """Главный цикл: рисует меню и обрабатывает выбор пользователя."""
         while True:
             print(self.MENU)
@@ -98,7 +100,7 @@ class TextUI:
             else:
                 print("Некорректный выбор. Попробуйте снова.")
 
-    def train_until_mistake(self):
+    def train_until_mistake(self) -> None:
         """Тренировка до первой ошибки.
 
         Завершается при первом неправильном ответе или по вводу ``STOP_WORD``.

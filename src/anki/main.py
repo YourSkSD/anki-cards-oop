@@ -1,9 +1,19 @@
 import argparse
 import pathlib
+from types import TracebackType
+from typing import Any, Protocol
 
 from anki.anki import Anki
 from anki.loader import loader_registry
 from anki.ui import TextUI
+
+
+class LoaderProtocol(Protocol):
+    """Интерфейс загрузчика слов (структурная типизация)."""
+
+    def load_words(self) -> dict[str, str]: ...
+
+    def save_words(self, words: dict[str, str]) -> None: ...
 
 
 class GameContext:
@@ -14,28 +24,36 @@ class GameContext:
     контекста завершилось ошибкой.
     """
 
-    def __init__(self, loader, anki):
+    _loader: LoaderProtocol
+    _anki: Anki
+
+    def __init__(self, loader: LoaderProtocol, anki: Anki) -> None:
         """Инициализирует контекст.
 
         Args:
-            loader: Экземпляр загрузчика с методами ``load_words`` и ``save_words``.
+            loader (LoaderProtocol): Экземпляр загрузчика с методами
+                ``load_words`` и ``save_words``.
             anki (Anki): Экземпляр игры.
         """
         self._loader = loader
         self._anki = anki
 
-    def __enter__(self):
+    def __enter__(self) -> "GameContext":
         """Загружает слова в экземпляр Anki.
 
         Returns:
             GameContext: Сам контекст (позволяет использовать ``as``).
         """
         words = self._loader.load_words()
-        # Сеттер words валидирует и нормализует словарь.
         self._anki.words = words
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         """Сохраняет слова через загрузчик.
 
         Вызывается всегда — и при нормальном завершении, и при исключении.
@@ -44,19 +62,15 @@ class GameContext:
             exc_type: Тип исключения (или None).
             exc_val: Значение исключения (или None).
             exc_tb: Трейсбек (или None).
-
-        Returns:
-            bool | None: ``False`` — не подавлять исключения.
         """
         self._loader.save_words(self._anki.words)
-        return False
 
 
-def get_loader(source):
+def get_loader(source: str) -> LoaderProtocol:
     """Автоматически выбирает загрузчик в зависимости от ``source``."""
     if source.startswith("http"):
         identity = "http"
-        args = {"url": source}
+        args: dict[str, Any] = {"url": source}
     else:
         identity = pathlib.Path(source).suffix
         args = {"file_path": source}
@@ -65,7 +79,7 @@ def get_loader(source):
     return loader_cls(**args)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(prog="anki")
     parser.add_argument(
         "--source",
