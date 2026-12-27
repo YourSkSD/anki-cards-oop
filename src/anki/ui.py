@@ -35,6 +35,11 @@ class TextUI:
                 "Тренировка до первой ошибки",
                 lambda: len(self._anki_game) > 0,
             ),
+            (
+                self.train_until_time_runs_out,
+                "Тренировка на время",
+                lambda: len(self._anki_game) > 0,
+            ),
             (self.show_words, "Показать все слова", lambda: len(self._anki_game) > 0),
             (
                 self.find_translation,
@@ -131,35 +136,36 @@ class TextUI:
         Завершается при первом неправильном ответе или по вводу ``STOP_WORD``.
         Выводит статистику по завершении.
         """
-        print(f"Введите '{self.STOP_WORD}' для завершения тренировки.")
-        self._anki_game.start_session()
+        print(
+            f"Удачной игры до первой ошибки! "
+            f"Чтобы завершить игру введите: {self.STOP_WORD}"
+        )
+        training_session = self._anki_game.start_zero_mistakes_training()
 
-        try:
-            while True:
-                try:
-                    word = self._anki_game.get_random_word()
-                except ValueError as e:
-                    print(e)
-                    break
+        while training_session.active:
+            word = training_session.get_random_word()
+            print(f"Переведите слово: {word}")
 
-                answer = input(f"Перевод слова '{word}': ").strip()
-                if answer == self.STOP_WORD:
-                    print("Тренировка завершена досрочно.")
-                    break
+            translation = input().strip()
+            if translation == self.STOP_WORD:
+                training_session.end_session()
+                break
 
-                if self._anki_game.check_translation(word, answer):
-                    print("Правильно!")
-                else:
-                    print("Ошибка! Тренировка до первой ошибки завершена.")
-                    break
-        finally:
-            if self._anki_game._session_active:
-                self._anki_game.end_session()
-            stats = self._anki_game.last_session_stats
-            print(
-                f"Правильных ответов: {stats['correct_answers']}, "
-                f"время: {stats['total_time']:.2f} с"
-            )
+            is_correct = training_session.check_translation(word, translation)
+            if is_correct:
+                print("Все верно!")
+            else:
+                print(
+                    f"Неправильно, ваш вариант {translation!r}, "
+                    f"правильный перевод: {self._anki_game.get_translation(word)}"
+                )
+                break
+
+        user_stat = training_session.get_stat()
+        print(
+            f"Итоговый счёт: {user_stat['correct_answers']}, "
+            f"время игры: {user_stat['total_time']:.3f} секунд"
+        )
 
     def find_translation(self) -> None:
         """Находит перевод слова, введённого пользователем.
@@ -174,3 +180,39 @@ class TextUI:
             print(f"Перевод слова '{word}': {translation}")
         else:
             print(f"Слово '{word}' не найдено в словаре.")
+
+    def train_until_time_runs_out(self) -> None:
+        """Тренировка с ограничением по времени.
+
+        Args:
+            time_limit (float): Лимит времени в секундах.
+        """
+        time_str = input("Введите лимит времени в секундах: ").strip()
+        time_limit = float(time_str)
+        print(
+            f"Удачной игры! У вас {time_limit} секунд. "
+            f"Чтобы завершить игру введите: {self.STOP_WORD}"
+        )
+        training_session = self._anki_game.start_time_limited_training(time_limit)
+
+        while training_session.active:
+            word = training_session.get_random_word()
+            print(f"Переведите слово: {word}")
+            translation = input().strip()
+            if translation == self.STOP_WORD:
+                training_session.end_session()
+                break
+            is_correct = training_session.check_translation(word, translation)
+            if is_correct:
+                print("Все верно!")
+            else:
+                print(
+                    f"Неправильно, ваш вариант {translation!r}, "
+                    f"правильный перевод: {self._anki_game.get_translation(word)}"
+                )
+
+        user_stat = training_session.get_stat()
+        print(
+            f"Итоговый счёт: {user_stat['correct_answers']}, "
+            f"время игры: {user_stat['total_time']:.3f} секунд"
+        )
