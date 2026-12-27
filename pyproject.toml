@@ -1,27 +1,112 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "anki"
-version = "0.0.1"
-authors = [
-	{ name="Это вы!", email="author@example.com" }
-]
-description = "Игра Карты Anki"
+version = "0.1.0"
+description = "Консольная игра Anki для изучения иностранных слов"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Ваше Имя", email = "you@example.com" },
+]
+keywords = ["anki", "flashcards", "learning", "cli"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+]
+
 dependencies = [
+    "requests>=2.31",
+    "typing_extensions>=4.8",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest"
+    "pytest>=8",
+    "mypy>=1.10",
+    "ruff>=0.5",
+    "black>=24",
 ]
 
 [project.scripts]
 anki = "anki.main:main"
 
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# --- pytest ---
 [tool.pytest.ini_options]
 testpaths = ["tests", "src/anki/tests"]
 pythonpath = ["src"]
+addopts = "-ra"
+
+# --- mypy ---
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_unused_configs = true
+exclude = [
+    "^src/anki/tests/",
+    "^tests/",
+    "^mypy_tests\\.py$",
+]
+
+# --- ruff ---
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+src = ["src"]
+exclude = ["src/mypy_tests.py"]
+extend-exclude = ["tests", "src/mypy_tests.py"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "RUF",      # ruff-specific
+]
+ignore = [
+    "E501",  # длинные строки — забота black
+    "RUF001",  # ambiguous unicode in strings (кириллица)
+    "RUF002",  # ambiguous unicode in docstrings
+    "RUF003",  # ambiguous unicode in comments
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/anki/tests/*" = ["N802", "B015"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["anki"]
+
+# --- black ---
+[tool.black]
+line-length = 88
+target-version = ["py310"]
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+    \.git
+  | \.mypy_cache
+  | \.pytest_cache
+  | \.ruff_cache
+  | __pycache__
+  | venv
+  | tests
+  | src/mypy_tests.py
+)/
+'''

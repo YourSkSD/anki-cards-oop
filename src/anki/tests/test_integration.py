@@ -1,5 +1,6 @@
-import pytest
 from pathlib import Path
+
+import pytest
 
 from anki.anki import Anki
 from anki.loader import TextFileLoader
@@ -26,18 +27,18 @@ def test_integration(words_file):
     anki = Anki(words=loaded)
 
     # 4. Проверьте, что get_words() возвращает правильные слова.
-    assert anki.get_words() == {"hello": "привет", "world": "мир"}
+    assert anki.words == {"hello": "привет", "world": "мир"}
 
     # 5. Добавьте новое слово через add_word().
     anki.add_word("  PyThOn  ", " ПИТОН ")
-    assert anki.get_words() == {
+    assert anki.words == {
         "hello": "привет",
         "world": "мир",
         "python": "питон",
     }
 
     # 6. Сохраните слова через save_words().
-    loader.save_words(anki.get_words())
+    loader.save_words(anki.words)
 
     # 7. Проверьте, что файл содержит все слова (исходные и новое).
     content = Path(words_file).read_text(encoding="utf-8")

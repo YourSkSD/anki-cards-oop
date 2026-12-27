@@ -1,7 +1,5 @@
 import argparse
-import pathlib
 from types import TracebackType
-from typing import Any, Protocol
 
 from anki.anki import Anki
 from anki.loader import LoaderProtocol, loader_registry

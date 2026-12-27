@@ -1,4 +1,5 @@
 import pytest
+
 from anki.anki import Anki
 
 

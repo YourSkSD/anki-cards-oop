@@ -1,6 +1,8 @@
-import pytest
-from anki.loader import TextFileLoader
 from pathlib import Path
+
+import pytest
+
+from anki.loader import TextFileLoader
 
 
 @pytest.fixture()

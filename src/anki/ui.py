@@ -1,6 +1,5 @@
-import textwrap
-
 from collections.abc import Callable
+
 from anki.anki import Anki
 
 
@@ -49,7 +48,7 @@ class TextUI:
             (self.stop, "Выход", lambda: True),
         ]
 
-    def stop(self):
+    def stop(self) -> None:
         self._is_running = False
 
     def start_game(self) -> None:

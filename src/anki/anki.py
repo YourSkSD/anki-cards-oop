@@ -1,7 +1,8 @@
 import time
+from collections.abc import Iterator
 from copy import deepcopy
 from random import choice
-from typing import Any, Iterator, TypedDict
+from typing import Any, TypedDict
 
 
 class SessionStats(TypedDict):

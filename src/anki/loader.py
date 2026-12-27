@@ -1,8 +1,10 @@
-from pathlib import Path
 import json
-from typing import Any, Callable, Protocol, Self, TextIO, TypeVar
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol, TextIO, TypeVar, cast
 
 import requests
+from typing_extensions import Self
 
 
 class LoaderProtocol(Protocol):
@@ -153,7 +155,7 @@ class BaseFileLoader:
         Raises:
             NotImplementedError: Если метод не переопределён.
         """
-        raise NotImplementedError
+        return cast(dict[str, str], json.load(file_object))
 
     def _save_to_file(self, words: dict[str, str], file_object: TextIO) -> None:
         """Реализует логику сохранения слов в определённом формате.
@@ -233,7 +235,7 @@ class JsonFileLoader(BaseFileLoader):
     DEFAULT_FILE_PATH = "./words.json"
 
     def _load_from_file(self, file_object: TextIO) -> dict[str, str]:
-        return json.load(file_object)
+        return cast(dict[str, str], json.load(file_object))
 
     def _save_to_file(self, words: dict[str, str], file_object: TextIO) -> None:
         json.dump(words, file_object, ensure_ascii=False, indent=2)
@@ -268,7 +270,7 @@ class JsonNetworkLoader:
         """
         response = requests.get(self.url)
         response.raise_for_status()
-        return response.json()
+        return cast(dict[str, str], response.json())
 
     def save_words(self, words: dict[str, str] | None = None) -> None:
         """Заглушка: сохранение в удалённый источник не поддерживается.
